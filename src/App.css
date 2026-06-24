@@ -97,6 +97,8 @@ tbody tr:hover { background: rgba(229,226,218,.3); }
 .field { display: grid; gap: 7px; color: #34443e; font-size: 13px; font-weight: 800; }
 .field small { color: var(--danger); font-weight: 700; }
 .field em { color: var(--muted); font-size: 12px; font-style: normal; font-weight: 500; }
+.remember-row { display: inline-flex; align-items: center; gap: 8px; width: fit-content; color: #34443e; font-size: 13px; font-weight: 800; }
+.remember-row input { width: auto; accent-color: var(--primary-container); }
 .wide-field { grid-column: 1 / -1; }
 textarea { resize: vertical; }
 .check-grid { display: flex; flex-wrap: wrap; gap: 8px; padding: 8px; border: 1px solid var(--line); border-radius: 6px; background: var(--surface); }

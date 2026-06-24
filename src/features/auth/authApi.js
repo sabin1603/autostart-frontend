@@ -3,7 +3,7 @@ import { authStorage } from '../../lib/authStorage';
 
 export async function login(payload) {
   const session = await apiRequest('/auth/login', { method: 'POST', body: payload, auth: false });
-  authStorage.saveSession(session);
+  authStorage.saveSession(session, Boolean(payload.rememberMe));
   return session;
 }
 

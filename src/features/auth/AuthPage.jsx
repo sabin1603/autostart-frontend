@@ -2,7 +2,7 @@ import { useState } from 'react';
 import { ApiError } from '../../lib/apiClient';
 import { login, register } from './authApi';
 
-const emptyLogin = { email: '', password: '' };
+const emptyLogin = { email: '', password: '', rememberMe: false };
 const emptyRegister = { email: '', firstName: '', lastName: '', phone: '', password: '' };
 
 export default function AuthPage({ onAuthenticated }) {
@@ -44,7 +44,7 @@ export default function AuthPage({ onAuthenticated }) {
     setBusy(true);
     try {
       if (mode === 'login') {
-        await login({ email: form.email, password: form.password });
+        await login({ email: form.email, password: form.password, rememberMe: Boolean(form.rememberMe) });
         onAuthenticated();
       } else {
         await register(form);
@@ -118,6 +118,16 @@ export default function AuthPage({ onAuthenticated }) {
             <input value={form.password || ''} onChange={(event) => update('password', event.target.value)} type="password" autoComplete={mode === 'login' ? 'current-password' : 'new-password'} />
             {errors.password && <small>{errors.password}</small>}
           </label>
+          {mode === 'login' && (
+            <label className="remember-row">
+              <input
+                checked={Boolean(form.rememberMe)}
+                onChange={(event) => update('rememberMe', event.target.checked)}
+                type="checkbox"
+              />
+              <span>Tine-ma autentificat</span>
+            </label>
+          )}
           <button className="primary wide" type="submit" disabled={busy}>{mode === 'login' ? 'Conectare in cont' : 'Creeaza cont nou'}</button>
         </form>
       </section>

@@ -13,6 +13,8 @@ export class ApiError extends Error {
 const API_BASE = (process.env.REACT_APP_API_BASE_URL || 'http://localhost:8080/api/v1').replace(/\/$/, '');
 let refreshPromise = null;
 let unauthorizedHandler = null;
+let csrfPromise = null;
+let csrfToken = null;
 
 export function setUnauthorizedHandler(handler) {
   unauthorizedHandler = handler;
@@ -38,6 +40,42 @@ async function parseResponse(response) {
   }
 }
 
+function isUnsafeMethod(method = 'GET') {
+  return !['GET', 'HEAD', 'OPTIONS', 'TRACE'].includes(method.toUpperCase());
+}
+
+function readCookie(name) {
+  return document.cookie
+    .split('; ')
+    .find((part) => part.startsWith(`${name}=`))
+    ?.split('=')
+    .slice(1)
+    .join('=');
+}
+
+async function ensureCsrfToken() {
+  const cookieToken = readCookie('XSRF-TOKEN');
+  if (cookieToken) {
+    csrfToken = decodeURIComponent(cookieToken);
+    return csrfToken;
+  }
+
+  if (!csrfPromise) {
+    csrfPromise = fetch(`${API_BASE}/auth/csrf`, { credentials: 'include' })
+      .then(async (response) => {
+        const body = await parseResponse(response);
+        if (!response.ok) throw new ApiError(response.status, friendlyMessage(response.status, body), body?.validationErrors, body);
+        csrfToken = decodeURIComponent(readCookie('XSRF-TOKEN') || body?.token || '');
+        return csrfToken;
+      })
+      .finally(() => {
+        csrfPromise = null;
+      });
+  }
+
+  return csrfPromise;
+}
+
 function friendlyMessage(status, body) {
   if (body?.message) return body.message;
   if (status === 400) return 'Cererea nu este valida.';
@@ -50,16 +88,18 @@ function friendlyMessage(status, body) {
 
 async function refreshSession() {
   if (!refreshPromise) {
+    const token = await ensureCsrfToken();
     const refreshToken = authStorage.getRefreshToken();
     refreshPromise = fetch(`${API_BASE}/auth/refresh`, {
       method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
+      credentials: 'include',
+      headers: { 'Content-Type': 'application/json', 'X-XSRF-TOKEN': token },
       body: JSON.stringify({ refreshToken }),
     })
       .then(async (response) => {
         const body = await parseResponse(response);
         if (!response.ok) throw new ApiError(response.status, friendlyMessage(response.status, body), body?.validationErrors, body);
-        authStorage.saveSession(body);
+        authStorage.saveSession(body, authStorage.isRemembered());
         return body;
       })
       .finally(() => {
@@ -70,18 +110,25 @@ async function refreshSession() {
 }
 
 export async function apiRequest(path, options = {}) {
-  const { auth = true, retry = true, body, headers: extraHeaders, ...rest } = options;
+  const { auth = true, retry = true, csrf = true, body, headers: extraHeaders, ...rest } = options;
   const headers = { ...(extraHeaders || {}) };
+  const method = (rest.method || 'GET').toUpperCase();
   if (body !== undefined && !(body instanceof FormData)) headers['Content-Type'] = 'application/json';
   if (auth) {
     const token = authStorage.getAccessToken();
     if (token) headers.Authorization = `${authStorage.getTokenType()} ${token}`;
+  }
+  if (csrf && isUnsafeMethod(method)) {
+    const token = await ensureCsrfToken();
+    if (token) headers['X-XSRF-TOKEN'] = token;
   }
 
   let response;
   try {
     response = await fetch(`${API_BASE}${path}`, {
       ...rest,
+      method,
+      credentials: 'include',
       headers,
       body: body !== undefined && !(body instanceof FormData) ? JSON.stringify(body) : body,
     });
