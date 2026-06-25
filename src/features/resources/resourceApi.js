@@ -27,6 +27,11 @@ export const resourceApi = {
   brands: crud('/brands'),
   options: crud('/extra-options'),
   vehicles: crud('/vehicles'),
-  contracts: crud('/sale-contracts'),
+  contracts: {
+    ...crud('/sale-contracts'),
+    listMine(params) {
+      return apiRequest(withPagination('/sale-contracts/my', params));
+    },
+  },
   payments: crud('/payments'),
 };

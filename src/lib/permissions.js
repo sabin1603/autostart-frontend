@@ -25,3 +25,8 @@ export function canDeleteSales(user) {
 export function canManagePayments(user) {
   return hasRole(user, 'ADMIN') || hasAuthority(user, 'POSITION_MANAGER') || hasAuthority(user, 'POSITION_FINANCE_SPECIALIST');
 }
+
+export function isClientUser(user) {
+  const hasEmployeeAuthority = (user?.authorities || []).some((authority) => authority.startsWith('POSITION_'));
+  return hasRole(user, 'USER') && !hasRole(user, 'ADMIN') && !hasEmployeeAuthority;
+}

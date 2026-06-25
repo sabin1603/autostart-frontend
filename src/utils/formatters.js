@@ -1,6 +1,6 @@
 export function formatCurrency(value) {
   if (value === null || value === undefined || value === '') return '-';
-  return new Intl.NumberFormat('ro-RO', { style: 'currency', currency: 'RON' }).format(Number(value));
+  return new Intl.NumberFormat('ro-RO', { style: 'currency', currency: 'EUR' }).format(Number(value));
 }
 
 export function formatDate(value) {

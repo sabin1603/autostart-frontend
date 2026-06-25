@@ -65,9 +65,13 @@ function fieldOptions(field, relations) {
   if (field.options) return field.options;
   if (!field.relation) return [];
   return (relations[field.relation] || []).map((row) => ({
-    value: row[field.relation === 'vehicles' ? 'vin' : field.relation === 'contracts' ? 'id' : 'id'] || row.userId,
+    value: relationValue(field, row),
     label: field.labelFrom ? field.labelFrom(row) : row.name || row.email || row.id || row.userId,
   }));
+}
+
+function relationValue(field, row) {
+  return row[field.relation === 'vehicles' ? 'vin' : field.relation === 'contracts' ? 'id' : 'id'] || row.userId;
 }
 
 function ResourceForm({ config, row, relations, serverErrors, busy, onSubmit, onClose }) {
@@ -89,7 +93,18 @@ function ResourceForm({ config, row, relations, serverErrors, busy, onSubmit, on
         else next.delete(value);
         return { ...current, [name]: Array.from(next) };
       }
-      return { ...current, [name]: value };
+      const nextValues = { ...current, [name]: value };
+      if (!editing && field?.autofill && field.relation) {
+        const selected = (relations[field.relation] || [])
+          .find((item) => String(relationValue(field, item)) === String(value));
+        const autofill = field.autofill(selected, current);
+        Object.entries(autofill || {}).forEach(([key, nextValue]) => {
+          if (nextValue !== undefined && nextValue !== null && nextValue !== '') {
+            nextValues[key] = nextValue;
+          }
+        });
+      }
+      return nextValues;
     });
     setErrors((current) => ({ ...current, [name]: undefined }));
   }
@@ -147,21 +162,25 @@ export default function ResourcePage({ route, config, user }) {
   const canAccess = !config.canAccess || config.canAccess(user);
   const canMutate = !config.canMutate || config.canMutate(user);
   const canDelete = config.canDelete ? config.canDelete(user) : canMutate;
-  const relationNames = useMemo(() => Array.from(new Set(config.fields.map((field) => field.relation).filter(Boolean))), [config]);
+  const relationNames = useMemo(
+    () => canMutate ? Array.from(new Set(config.fields.map((field) => field.relation).filter(Boolean))) : [],
+    [canMutate, config]
+  );
 
   useEffect(() => {
     if (!canAccess) return;
     let active = true;
     setLoading(true);
     setError('');
-    api.list({ page: pageIndex, size, sortBy, direction })
+    const list = config.list ? config.list(api, user) : api.list;
+    list({ page: pageIndex, size, sortBy, direction })
       .then((data) => { if (active) setPage(normalizePage(data)); })
       .catch((err) => {
         if (active) setError(err instanceof ApiError ? err.message : 'Serverul nu este disponibil momentan.');
       })
       .finally(() => { if (active) setLoading(false); });
     return () => { active = false; };
-  }, [api, canAccess, direction, pageIndex, reloadKey, size, sortBy]);
+  }, [api, canAccess, config, direction, pageIndex, reloadKey, size, sortBy, user]);
 
   useEffect(() => {
     if (!canAccess || relationNames.length === 0) return;
@@ -250,7 +269,10 @@ export default function ResourcePage({ route, config, user }) {
       {error && <div className="alert error">{error}</div>}
 
       {!loading && page.content.length === 0 ? (
-        <EmptyState title="Nu exista inregistrari" message="Adauga prima inregistrare sau schimba criteriile de listare." />
+        <EmptyState
+          title="Nu exista inregistrari"
+          message={canMutate ? 'Adauga prima inregistrare sau schimba criteriile de listare.' : 'Nu exista inregistrari pentru criteriile curente.'}
+        />
       ) : (
         <DataTable
           columns={config.columns}

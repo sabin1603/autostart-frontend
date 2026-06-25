@@ -1,6 +1,6 @@
 import { NAV_ITEMS } from '../../features/resources/resourceConfig';
 
-export default function AppShell({ route, user, onNavigate, onLogout, children }) {
+export default function AppShell({ route, user, clientOnly = false, onNavigate, onLogout, children }) {
   return (
     <main className="dashboard">
       <aside className="side-nav">
@@ -11,19 +11,21 @@ export default function AppShell({ route, user, onNavigate, onLogout, children }
             <small>Dealership Management</small>
           </div>
         </div>
-        <nav aria-label="Navigare principala">
-          {NAV_ITEMS.map((item) => (
-            <button
-              key={item.route}
-              className={route === item.route ? 'active' : ''}
-              type="button"
-              onClick={() => onNavigate(item.path)}
-            >
-              <span className="material-symbols-outlined">{item.icon}</span>
-              {item.label}
-            </button>
-          ))}
-        </nav>
+        {!clientOnly && (
+          <nav aria-label="Navigare principala">
+            {NAV_ITEMS.map((item) => (
+              <button
+                key={item.route}
+                className={route === item.route ? 'active' : ''}
+                type="button"
+                onClick={() => onNavigate(item.path)}
+              >
+                <span className="material-symbols-outlined">{item.icon}</span>
+                {item.label}
+              </button>
+            ))}
+          </nav>
+        )}
         <div className="aside-footer">
           <span>{user?.email || 'Sesiune activa'}</span>
           <button type="button" onClick={onLogout}>

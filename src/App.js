@@ -10,6 +10,7 @@ import { userFromToken } from './lib/jwt';
 import { setUnauthorizedHandler } from './lib/apiClient';
 import { logout } from './features/auth/authApi';
 import { ROUTES, resourceConfigs } from './features/resources/resourceConfig';
+import { isClientUser } from './lib/permissions';
 
 function getRoute() {
   return ROUTES[window.location.pathname] || null;
@@ -21,6 +22,7 @@ function App() {
   const accessToken = authStorage.getAccessToken();
   const user = useMemo(() => userFromToken(accessToken), [accessToken]);
   const authenticated = authStorage.hasSession();
+  const clientUser = isClientUser(user);
 
   const navigate = useCallback((path) => {
     window.history.pushState({}, '', path);
@@ -41,6 +43,13 @@ function App() {
     return () => window.removeEventListener('popstate', onPop);
   }, [clearSession]);
 
+  useEffect(() => {
+    if (authenticated && clientUser && route !== 'contracts') {
+      window.history.replaceState({}, '', '/sale-contracts');
+      setRoute('contracts');
+    }
+  }, [authenticated, clientUser, route]);
+
   if (!route) {
     return <ErrorPage status={404} onBack={() => navigate('/')} />;
   }
@@ -49,15 +58,17 @@ function App() {
     return <AuthPage onAuthenticated={() => setSessionVersion((value) => value + 1)} />;
   }
 
-  const config = resourceConfigs[route];
-  const content = route === 'dashboard'
+  const effectiveRoute = authenticated && clientUser ? 'contracts' : route;
+  const config = resourceConfigs[effectiveRoute];
+  const content = effectiveRoute === 'dashboard'
     ? <DashboardPage user={user} onNavigate={navigate} />
-    : <ResourcePage key={route} route={route} config={config} user={user} onNavigate={navigate} />;
+    : <ResourcePage key={effectiveRoute} route={effectiveRoute} config={config} user={user} onNavigate={navigate} />;
 
   return (
     <AppShell
-      route={route}
+      route={effectiveRoute}
       user={user}
+      clientOnly={clientUser}
       onNavigate={navigate}
       onLogout={async () => {
         await logout();

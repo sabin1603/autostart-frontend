@@ -1,6 +1,5 @@
 import { useEffect, useMemo, useState } from 'react';
 import { resourceApi } from './resourceApi';
-import { formatCurrency } from '../../utils/formatters';
 import { resourceConfigs } from './resourceConfig';
 
 const cards = [
@@ -82,17 +81,6 @@ export default function DashboardPage({ user, onNavigate }) {
             Plati
           </button>
         </div>
-      </div>
-
-      <div className="insight-grid">
-        <article>
-          <h3>Contract API</h3>
-          <p>Toate listele folosesc paginarea backend-ului, iar formularele trimit campurile DTO exacte.</p>
-        </article>
-        <article>
-          <h3>Moneda</h3>
-          <p>Valorile monetare sunt afisate in RON, de exemplu {formatCurrency(42900)}.</p>
-        </article>
       </div>
     </section>
   );

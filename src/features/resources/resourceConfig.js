@@ -1,7 +1,7 @@
 import { CUSTOMER_STATUSES, EMPLOYEE_POSITIONS, USER_ROLES, VEHICLE_STATUSES, CONTRACT_STATUSES, PAYMENT_STATUSES, PAYMENT_TYPES, enumLabel } from '../../constants/enums';
 import { formatCurrency, formatDate, formatDateTime, formatMileage } from '../../utils/formatters';
 import StatusBadge from '../../components/common/StatusBadge';
-import { canDeleteSales, canManageCatalog, canManagePayments, canManagePeople, canManageSales } from '../../lib/permissions';
+import { canDeleteSales, canManageCatalog, canManagePayments, canManagePeople, canManageSales, isClientUser } from '../../lib/permissions';
 
 export const NAV_ITEMS = [
   { route: 'dashboard', path: '/', label: 'Prezentare Generala', icon: 'dashboard' },
@@ -27,6 +27,18 @@ function text(field, label, extras = {}) {
 
 function number(field, label, extras = {}) {
   return { name: field, label, type: 'number', ...extras };
+}
+
+function userDisplayName(user) {
+  return [user?.firstName, user?.lastName].filter(Boolean).join(' ').trim();
+}
+
+function personAutofill(user) {
+  return {
+    name: userDisplayName(user),
+    phone: user?.phone,
+    cnp: user?.cnp,
+  };
 }
 
 export const resourceConfigs = {
@@ -82,7 +94,7 @@ export const resourceConfigs = {
     ],
     sortOptions: ['name', 'cnp', 'phone', 'status'],
     fields: [
-      { name: 'userId', label: 'Utilizator', type: 'select', relation: 'users', labelFrom: (row) => `${row.firstName} ${row.lastName} - ${row.email}`, createOnly: true, required: true },
+      { name: 'userId', label: 'Utilizator', type: 'select', relation: 'users', labelFrom: (row) => `${row.firstName} ${row.lastName} - ${row.email}`, autofill: personAutofill, createOnly: true, required: true },
       text('name', 'Nume', { required: true }),
       text('cnp', 'CNP', { required: true, maxLength: 13 }),
       text('phone', 'Telefon', { required: true }),
@@ -115,7 +127,7 @@ export const resourceConfigs = {
     ],
     sortOptions: ['name', 'position', 'status', 'baseSalary', 'hireDate'],
     fields: [
-      { name: 'userId', label: 'Utilizator', type: 'select', relation: 'users', labelFrom: (row) => `${row.firstName} ${row.lastName} - ${row.email}`, createOnly: true, required: true },
+      { name: 'userId', label: 'Utilizator', type: 'select', relation: 'users', labelFrom: (row) => `${row.firstName} ${row.lastName} - ${row.email}`, autofill: personAutofill, createOnly: true, required: true },
       text('name', 'Nume', { required: true }),
       { name: 'position', label: 'Pozitie', type: 'select', options: enumOptions(EMPLOYEE_POSITIONS), required: true },
       text('cnp', 'CNP', { required: true, maxLength: 13 }),
@@ -231,9 +243,10 @@ export const resourceConfigs = {
     idField: 'id',
     defaultSort: 'contractDate',
     defaultDirection: 'desc',
-    canAccess: canManageSales,
+    canAccess: (user) => canManageSales(user) || isClientUser(user),
     canMutate: canManageSales,
     canDelete: canDeleteSales,
+    list: (api, user) => isClientUser(user) ? api.listMine : api.list,
     columns: [
       { key: 'id', label: 'Contract ID' },
       { key: 'contractDate', label: 'Data', render: (row) => formatDateTime(row.contractDate) },
